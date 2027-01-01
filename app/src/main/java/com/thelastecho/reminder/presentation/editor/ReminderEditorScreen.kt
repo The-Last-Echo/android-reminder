@@ -494,7 +494,10 @@ fun ReminderEditorScreen(
     // Material 3 DatePickerDialog
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = state.dueDateTimeEpochMillis ?: System.currentTimeMillis()
+            initialSelectedDateMillis = datePickerUtcMillis(
+                epochMillis = state.dueDateTimeEpochMillis ?: System.currentTimeMillis(),
+                zone = ZoneId.systemDefault()
+            )
         )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
@@ -558,10 +561,12 @@ fun ReminderEditorScreen(
 
     if (showRepeatUntilPicker) {
         val untilPickerState = rememberDatePickerState(
-            initialSelectedDateMillis = state.repeatUntilEpochMillis?.let {
-                Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate()
-                    .atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli()
-            } ?: state.dueDateTimeEpochMillis ?: System.currentTimeMillis()
+            initialSelectedDateMillis = datePickerUtcMillis(
+                epochMillis = state.repeatUntilEpochMillis
+                    ?: state.dueDateTimeEpochMillis
+                    ?: System.currentTimeMillis(),
+                zone = ZoneId.systemDefault()
+            )
         )
         DatePickerDialog(
             onDismissRequest = { showRepeatUntilPicker = false },
@@ -621,6 +626,14 @@ fun ReminderEditorScreen(
         )
     }
 }
+
+internal fun datePickerUtcMillis(epochMillis: Long, zone: ZoneId): Long =
+    Instant.ofEpochMilli(epochMillis)
+        .atZone(zone)
+        .toLocalDate()
+        .atStartOfDay(ZoneId.of("UTC"))
+        .toInstant()
+        .toEpochMilli()
 
         @Composable
         private fun ReminderSubtasksSection(
@@ -705,7 +718,11 @@ fun ReminderEditorScreen(
                     val locale = LocalConfiguration.current.locales[0]
                     val dateFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
                     if (state.dueDateTimeEpochMillis == null) {
-                        Button(onClick = onDateClick, modifier = Modifier.fillMaxWidth(), shape = ReminderShapes.Control) {
+                        Button(
+                            onClick = onDateClick,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                            shape = ReminderShapes.Control
+                        ) {
                             Icon(Icons.Outlined.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(stringResource(com.thelastecho.reminder.R.string.set_date))
@@ -716,29 +733,68 @@ fun ReminderEditorScreen(
                         val timeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.clip(ReminderShapes.Compact).clickable(onClick = onDateClick).padding(8.dp)
+                            Card(
+                                shape = ReminderShapes.Control,
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 84.dp)
+                                    .clickable(onClick = onDateClick)
                             ) {
-                                Icon(Icons.Outlined.CalendarToday, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(scheduled.format(dateFormatter), style = MaterialTheme.typography.bodyLarge)
+                                Column(
+                                    modifier = Modifier.fillMaxSize().padding(12.dp),
+                                    verticalArrangement = Arrangement.Center,
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.CalendarToday,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        scheduled.format(dateFormatter),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        maxLines = 2
+                                    )
+                                }
                             }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.clip(ReminderShapes.Compact).clickable(onClick = onTimeClick).padding(8.dp)
+                            Card(
+                                shape = ReminderShapes.Control,
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 84.dp)
+                                    .clickable(onClick = onTimeClick)
                             ) {
-                                Icon(Icons.Outlined.AccessTime, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(scheduled.format(timeFormatter), style = MaterialTheme.typography.bodyLarge)
+                                Column(
+                                    modifier = Modifier.fillMaxSize().padding(12.dp),
+                                    verticalArrangement = Arrangement.Center,
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.AccessTime,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        scheduled.format(timeFormatter),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                             IconButton(onClick = { onIntent(EditorIntent.ClearDateTime) }) {
                                 Icon(Icons.Default.Clear, contentDescription = stringResource(com.thelastecho.reminder.R.string.clear_date_time))
                             }
                         }
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             stringResource(
                                 if (state.repeatInterval == RepeatInterval.ONCE) {
