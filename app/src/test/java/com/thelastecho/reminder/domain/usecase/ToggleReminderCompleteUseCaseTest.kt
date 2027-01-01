@@ -15,9 +15,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.time.DayOfWeek
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.temporal.TemporalAdjusters
 
 class ToggleReminderCompleteUseCaseTest {
@@ -87,6 +89,44 @@ class ToggleReminderCompleteUseCaseTest {
         val next = useCase.calculateNextOccurrence(start, RepeatInterval.MINUTELY, repeatEvery = 7)
 
         assertEquals(start + 7 * 60_000L, next)
+    }
+
+    @Test
+    fun dailyCalculation_keepsLocalTimeAcrossSpringForward() {
+        val zone = ZoneId.of("Europe/Paris")
+        val start = LocalDate.of(2026, 3, 28).atTime(9, 15).atZone(zone)
+
+        val next = useCase.calculateNextOccurrence(
+            currentEpochMillis = start.toInstant().toEpochMilli(),
+            interval = RepeatInterval.DAILY,
+            repeatEvery = 1,
+            zone = zone,
+            now = start
+        )
+        val nextLocal = Instant.ofEpochMilli(next).atZone(zone)
+
+        assertEquals(LocalDate.of(2026, 3, 29), nextLocal.toLocalDate())
+        assertEquals(start.toLocalTime(), nextLocal.toLocalTime())
+        assertEquals(23, Duration.between(start, nextLocal).toHours())
+    }
+
+    @Test
+    fun dailyCalculation_keepsLocalTimeAcrossFallBack() {
+        val zone = ZoneId.of("Europe/Paris")
+        val start = LocalDate.of(2026, 10, 24).atTime(9, 15).atZone(zone)
+
+        val next = useCase.calculateNextOccurrence(
+            currentEpochMillis = start.toInstant().toEpochMilli(),
+            interval = RepeatInterval.DAILY,
+            repeatEvery = 1,
+            zone = zone,
+            now = start
+        )
+        val nextLocal = Instant.ofEpochMilli(next).atZone(zone)
+
+        assertEquals(LocalDate.of(2026, 10, 25), nextLocal.toLocalDate())
+        assertEquals(start.toLocalTime(), nextLocal.toLocalTime())
+        assertEquals(25, Duration.between(start, nextLocal).toHours())
     }
 
     @Test

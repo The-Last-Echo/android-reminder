@@ -77,8 +77,23 @@ class ToggleReminderCompleteUseCase(
         repeatEvery: Int = 1
     ): Long {
         val zone = ZoneId.systemDefault()
+        return calculateNextOccurrence(
+            currentEpochMillis = currentEpochMillis,
+            interval = interval,
+            repeatEvery = repeatEvery,
+            zone = zone,
+            now = ZonedDateTime.now(zone)
+        )
+    }
+
+    internal fun calculateNextOccurrence(
+        currentEpochMillis: Long,
+        interval: RepeatInterval,
+        repeatEvery: Int,
+        zone: ZoneId,
+        now: ZonedDateTime
+    ): Long {
         var zdt = Instant.ofEpochMilli(currentEpochMillis).atZone(zone)
-        val now = ZonedDateTime.now(zone)
 
         do {
             zdt = when (interval) {
